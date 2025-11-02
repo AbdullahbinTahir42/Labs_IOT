@@ -18,6 +18,12 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
 #define BUTTON_MODE 32
 #define BUTTON_RESET 12
 
+
+#define PWM_CH1 0     // PWM Channel 0 for LED1
+#define PWM_CH2 1     // PWM Channel 1 for LED2
+#define PWM_FREQ 5000 // 5kHz frequency
+#define PWM_RES 8     // 8-bit resolution (0-255)
+
 int mode = 0;
 bool prevButtonState = HIGH;
 
@@ -32,12 +38,19 @@ void showMode(const char* text) {
 }
 
 void setup() {
-  pinMode(LED1, OUTPUT);
-  pinMode(LED2, OUTPUT);
+
   pinMode(BUTTON_MODE, INPUT_PULLUP);
   pinMode(BUTTON_RESET, INPUT_PULLUP);
 
-  Wire.begin(2, 15); // SDA=2, SCL=15
+
+  ledcSetup(PWM_CH1, PWM_FREQ, PWM_RES);
+  ledcSetup(PWM_CH2, PWM_FREQ, PWM_RES);
+
+
+  ledcAttachPin(LED1, PWM_CH1);
+  ledcAttachPin(LED2, PWM_CH2);
+
+  Wire.begin(2, 15); 
   display.begin(SSD1306_SWITCHCAPVCC, 0x3C);
   display.clearDisplay();
   showMode("Both OFF");
@@ -47,7 +60,7 @@ void loop() {
   bool modePressed = digitalRead(BUTTON_MODE);
   bool resetPressed = digitalRead(BUTTON_RESET);
 
-  // Button1: Cycle modes
+
   if (prevButtonState == HIGH && modePressed == LOW) {
     mode = (mode + 1) % 4;
     switch (mode) {
@@ -64,42 +77,45 @@ void loop() {
   if (resetPressed == LOW) {
     mode = 0;
     showMode("Reset → Both OFF");
-    digitalWrite(LED1, LOW);
-    digitalWrite(LED2, LOW);
+    // MODIFIED: Use ledcWrite
+    ledcWrite(PWM_CH1, 0);
+    ledcWrite(PWM_CH2, 0);
     delay(300);
   }
 
   // Handle modes
   switch (mode) {
-    case 0:
-      digitalWrite(LED1, LOW);
-      digitalWrite(LED2, LOW);
+    case 0: // Both OFF
+      // MODIFIED: Use ledcWrite
+      ledcWrite(PWM_CH1, 0);
+      ledcWrite(PWM_CH2, 0);
       break;
 
-    case 1:
-      digitalWrite(LED1, HIGH);
-      digitalWrite(LED2, LOW);
+    case 1: // Alternate Blink
+
+      ledcWrite(PWM_CH1, 255);
+      ledcWrite(PWM_CH2, 0);
       delay(300);
-      digitalWrite(LED1, LOW);
-      digitalWrite(LED2, HIGH);
+      ledcWrite(PWM_CH1, 0);
+      ledcWrite(PWM_CH2, 255);
       delay(300);
       break;
 
-    case 2:
-      digitalWrite(LED1, HIGH);
-      digitalWrite(LED2, HIGH);
+    case 2: 
+      ledcWrite(PWM_CH1, 255);
+      ledcWrite(PWM_CH2, 255);
       break;
 
-    case 3:
+    case 3: 
       for (int i = 0; i <= 255; i++) {
-        analogWrite(LED1, i);
-        analogWrite(LED2, 255 - i);
-        delay(5);
+        ledcWrite(PWM_CH1, i);
+        ledcWrite(PWM_CH2, 255 - i);
+        delay(10); t
       }
       for (int i = 255; i >= 0; i--) {
-        analogWrite(LED1, i);
-        analogWrite(LED2, 255 - i);
-        delay(5);
+        ledcWrite(PWM_CH1, i);
+        ledcWrite(PWM_CH2, 255 - i);
+        delay(10);
       }
       break;
   }
